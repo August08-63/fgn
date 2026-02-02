@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Study Support - 완성판</title>
+<style>
+  :root{--primary:#4668f2}
+  body{margin:0;font-family:system-ui, -apple-system; background:#f5f7ff}
+  header{padding:14px 16px;background:linear-gradient(90deg,#f8fbff,#eef4ff);border-bottom:1px solid #e6eefc}
+  h1{margin:0;font-size:18px}
+  section{display:none;padding:12px 16px 100px}
+  section.active{display:block}
+  .card{background:#fff;border-radius:12px;padding:12px;margin:10px 0;box-shadow:0 2px 8px rgba(10,20,80,0.03)}
+  input,select,button,textarea{width:100%;padding:10px;margin-top:8px;box-sizing:border-box;border-radius:8px;border:1px solid #e6eefc;background:white}
+  button{background:var(--primary);color:#fff;border:none;cursor:pointer}
+  .tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .tag{display:inline-flex;align-items:center;background:#eef3ff;color:#1d2a78;padding:6px 10px;border-radius:999px;font-size:13px}
+  .tag .del{margin-left:8px;color:#c0392b;cursor:pointer}
+  .small-btn{background:transparent;color:var(--primary);border:1px solid #dfe9ff;padding:6px;border-radius:8px;width:auto}
+  .bottom{position:fixed;left:0;right:0;bottom:0;height:72px;background:#fff;display:flex;border-top:1px solid #e6eefc}
+  .bottom button{flex:1;border-radius:0;background:transparent;color:#111;font-size:14px}
+  .progress{height:10px;background:#eef2ff;border-radius:10px;overflow:hidden;margin-top:8px}
+  .progress > i{display:block;height:100%;background:var(--primary);width:0%}
+  .row{display:flex;gap:8px}
+  .row > *{flex:1}
+  .muted{color:#6b7280;font-size:13px}
+  .mini{font-size:12px;color:#475569}
+  .danger{color:#c0392b}
+  .flex-between{display:flex;justify-content:space-between;align-items:center}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Study Support — 네 의견 전부 반영</h1>
+</header>
+
+<!-- HOME -->
+<section id="home" class="active">
+  <div class="card">
+    <div class="flex-between">
+      <div>
+        <strong>🎓 목표 대학</strong>
+        <div class="mini muted">저장된 목표를 클릭하면 수정됩니다</div>
+      </div>
+      <button class="small-btn" onclick="editTarget()">수정</button>
+    </div>
+    <input id="targetInput" placeholder="목표 대학 입력 (예: 서울대학교)" />
+  </div>
+
+  <div class="card">
+    <strong>📚 선택 과목 (태그)</strong>
+    <div class="muted mini">태그 클릭 → 수정 / × 클릭 → 삭제</div>
+    <div style="margin-top:8px" class="row">
+      <input id="newSubject" placeholder="새 과목 입력 (예: 미적분)" />
+      <button onclick="addSubject()">추가</button>
+    </div>
+    <div class="tags" id="subjectTags"></div>
+  </div>
+
+  <div class="card">
+    <strong>📌 현재 선택된 진도(오답 필터)</strong>
+    <div id="currentPathDisplay" class="mini muted">진도(과목-과정)를 진행도 탭에서 선택하세요</div>
+    <div style="margin-top:8px" class="flex-between">
+      <button onclick="clearCurrentPath()" class="small-btn">필터 해제(전체)</button>
+      <button onclick="goTo('progress')" class="small-btn">진도 선택하러</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>오늘 풀 오답은?</strong>
+    <div id="todayWrong" class="mini" style="margin-top:8px">—</div>
+    <div class="muted mini" style="margin-top:8px">(선택된 진도가 없으면 전체 오답에서 solve가 가장 적은 문제를 표시)</div>
+  </div>
+</section>
+
+<!-- WRONG TRAIN -->
+<section id="wrong">
+  <h2 style="margin-top:0">🎯 오답 훈련</h2>
+
+  <div class="card">
+    <div class="flex-between">
+      <div>
+        <strong>진도 필터</strong>
+        <div class="mini muted">진도 단위로 훈련하세요</div>
+      </div>
+      <div>
+        <button class="small-btn" onclick="clearCurrentPath()">전체로</button>
+      </div>
+    </div>
+    <div id="pathBadges" style="margin-top:10px"></div>
+  </div>
+
+  <div class="card">
+    <strong>시간 제한 (초)</strong>
+    <div class="row">
+      <input id="timeLimit" type="number" placeholder="예: 180" />
+      <button onclick="startWrong()">시작</button>
+    </div>
+  </div>
+
+  <div class="card" id="playingBox" style="display:none">
+    <div class="flex-between">
+      <div><strong id="qPath" class="mini"></strong></div>
+      <div class="muted mini" id="qSolve"></div>
+    </div>
+    <div id="qText" style="margin-top:10px;font-size:16px"></div>
+    <input id="answerInput" placeholder="정답 입력" style="margin-top:10px" />
+    <div class="flex-between" style="margin-top:8px;align-items:center">
+      <div class="muted mini">남은시간: <span id="timeLeft">0</span>s</div>
+      <div><button onclick="submitAnswer()">제출</button></div>
+    </div>
+    <div id="playMsg" style="margin-top:10px"></div>
+  </div>
+
+  <div class="card">
+    <strong>오답 직접 추가 / 편집</strong>
+    <input id="wrongQ" placeholder="문제(간단 텍스트)"/>
+    <input id="wrongA" placeholder="정답"/>
+    <select id="wrongPath"></select>
+    <div class="row">
+      <button onclick="addWrong()">추가</button>
+      <button onclick="openEditWrongList()" class="small-btn">오답 목록(편집/삭제)</button>
+    </div>
+  </div>
+
+  <div id="wrongEditList" style="display:none;margin-top:8px"></div>
+</section>
+
+<!-- BOOKS -->
+<section id="books">
+  <h2 style="margin-top:0">📘 교재 관리</h2>
+
+  <div class="card">
+    <input id="bookName" placeholder="교재명 (예: 쎈 공통수학1)"/>
+    <input id="bookPath" placeholder="과목-과정 (예: 수학-공통수학1)"/>
+    <div class="row">
+      <input id="bookTotal" type="number" placeholder="전체 페이지"/>
+      <input id="bookDone" type="number" placeholder="푼 페이지"/>
+    </div>
+    <div class="row">
+      <button onclick="addBook()">추가</button>
+      <button onclick="openEditBooks()" class="small-btn">교재 목록(편집/삭제)</button>
+    </div>
+  </div>
+
+  <div id="bookListArea"></div>
+</section>
+
+<!-- PROGRESS -->
+<section id="progress">
+  <h2 style="margin-top:0">📊 과정별 진행도 (누적)</h2>
+  <div class="card">
+    <div class="muted mini">진도(과목-과정)를 클릭하면 해당 진도로 필터되어 오답 훈련 가능합니다.</div>
+  </div>
+  <div id="progressArea"></div>
+</section>
+
+<!-- bottom nav -->
+<div class="bottom">
+  <button onclick="goTo('home')">홈</button>
+  <button onclick="goTo('wrong')">오답</button>
+  <button onclick="goTo('books')">교재</button>
+  <button onclick="goTo('progress')">진행도</button>
+</div>
+
+<script>
+/* ---------- 데이터 유틸 ---------- */
+const DEFAULT = { target:"", subjects:[], books:[], wrongs:[] };
+function loadAll(){
+  try{
+    const raw = localStorage.getItem("studyData");
+    return raw ? JSON.parse(raw) : DEFAULT;
+  }catch(e){ return DEFAULT; }
+}
+function saveAll(d){ localStorage.setItem("studyData", JSON.stringify(d)); }
+
+let DATA = loadAll();
+
+/* ---------- 초기값 바인딩 (목표 대학) ---------- */
+const targetInput = document.getElementById("targetInput");
+targetInput.value = DATA.target || "";
+targetInput.addEventListener("input", ()=>{
+  DATA.target = targetInput.value;
+  saveAll(DATA);
+});
+function editTarget(){ targetInput.focus(); }
+
+/* ---------- 과목 태그 (추가/수정/삭제) ---------- */
+function renderSubjects(){
+  const box = document.getElementById("subjectTags");
+  box.innerHTML="";
+  DATA.subjects.forEach((s,i)=>{
+    const el = document.createElement("div");
+    el.className="tag";
+    el.innerHTML = `<span class="sub-text">${s}</span><span class="del" onclick="removeSubject(${i})">×</span>`;
+    el.onclick = (ev)=>{
+      if(ev.target.classList.contains('del')) return;
+      const nv = prompt("과목명 수정", s);
+      if(nv!==null && nv.trim()!==""){ DATA.subjects[i]=nv.trim(); saveAll(DATA); renderSubjects(); }
+    };
+    box.appendChild(el);
+  });
+}
+function addSubject(){
+  const v=document.getElementById("newSubject").value.trim();
+  if(!v) return alert("과목명을 입력하세요");
+  DATA.subjects.push(v);
+  document.getElementById("newSubject").value="";
+  saveAll(DATA); renderSubjects();
+}
+function removeSubject(i){
+  if(!confirm("삭제하시겠어요?")) return;
+  DATA.subjects.splice(i,1); saveAll(DATA); renderSubjects();
+}
+renderSubjects();
+
+/* ---------- BOOKS (추가/편집/삭제) ---------- */
+function renderBookListArea(){
+  const area = document.getElementById("bookListArea");
+  area.innerHTML="";
+  DATA.books.forEach((b,i)=>{
+    const percent = b.total>0?Math.round(b.done/b.total*100):0;
+    const div = document.createElement("div");
+    div.className="card";
+    div.innerHTML = `
+      <div class="flex-between"><strong>${b.name}</strong><span class="muted mini">${b.path}</span></div>
+      <div class="progress"><i style="width:${percent}%"></i></div>
+      <div class="flex-between mini" style="margin-top:8px">${percent}% (${b.done}/${b.total}p)
+        <span>
+          <button class="small-btn" onclick="editBook(${i})">수정</button>
+          <button class="small-btn" onclick="deleteBook(${i})">삭제</button>
+        </span>
+      </div>
+    `;
+    area.appendChild(div);
+  });
+}
+function addBook(){
+  const name=document.getElementById("bookName").value.trim();
+  const path=document.getElementById("bookPath").value.trim();
+  const total=Number(document.getElementById("bookTotal").value);
+  const done=Number(document.getElementById("bookDone").value);
+  if(!name||!path||!total) return alert("교재명/진도/전체페이지는 필수");
+  DATA.books.push({name,path,total,done});
+  saveAll(DATA); renderBookListArea(); renderProgress(); renderPathOptions();
+  // clear
+  document.getElementById("bookName").value="";
+  document.getElementById("bookPath").value="";
+  document.getElementById("bookTotal").value="";
+  document.getElementById("bookDone").value="";
+}
+function editBook(i){
+  const b=DATA.books[i];
+  const name=prompt("교재명",b.name);
+  if(name===null) return;
+  const path=prompt("과목-과정",b.path);
+  if(path===null) return;
+  const total=prompt("전체 페이지",b.total);
+  if(total===null) return;
+  const done=prompt("푼 페이지",b.done);
+  if(done===null) return;
+  DATA.books[i]={name:name.trim(),path:path.trim(),total: Number(total), done: Number(done)};
+  saveAll(DATA); renderBookListArea(); renderProgress(); renderPathOptions();
+}
+function deleteBook(i){
+  if(!confirm("삭제할까요?")) return;
+  DATA.books.splice(i,1); saveAll(DATA); renderBookListArea(); renderProgress(); renderPathOptions();
+}
+function openEditBooks(){ goTo('books'); }
+
+/* ---------- 진행도 (과정별 누적) ---------- */
+let currentPath = null; // 선택된 진도(오답/홈 표시용)
+function renderProgress(){
+  const area = document.getElementById("progressArea");
+  area.innerHTML="";
+  const map = {};
+  DATA.books.forEach(b=>{
+    if(!map[b.path]) map[b.path] = {done:0, total:0};
+    map[b.path].done += Number(b.done || 0);
+    map[b.path].total += Number(b.total || 0);
+  });
+  const keys = Object.keys(map);
+  if(keys.length===0){ area.innerHTML = '<div class="card mini muted">등록된 교재가 없습니다.</div>'; return; }
+  keys.forEach(k=>{
+    const item = map[k];
+    const pct = item.total===0?0:Math.round(item.done/item.total*100);
+    const div = document.createElement("div");
+    div.className="card";
+    div.innerHTML = `<div class="flex-between"><strong>${k}</strong><span class="muted mini">${pct}%</span></div>
+      <div class="progress"><i style="width:${pct}%"></i></div>
+      <div style="margin-top:8px" class="flex-between">
+        <div class="mini muted">${item.done}/${item.total}p</div>
+        <div>
+          <button class="small-btn" onclick="selectPath('${escapeQuotes(k)}')">이 진도로 필터</button>
+        </div>
+      </div>`;
+    area.appendChild(div);
+  });
+}
+
+/* ---------- path 옵션 (오답 추가시 선택) ---------- */
+function renderPathOptions(){
+  const sel = document.getElementById("wrongPath");
+  const badges = document.getElementById("pathBadges");
+  sel.innerHTML="";
+  badges.innerHTML="";
+  const paths = Array.from(new Set(DATA.books.map(b=>b.path))).filter(Boolean);
+  if(paths.length===0){
+    sel.innerHTML='<option value="">(등록된 진도 없음)</option>';
+    badges.innerHTML='<div class="muted mini">교재를 추가해 진도를 만드세요</div>';
+    return;
+  }
+  paths.forEach(p=>{
+    const opt = document.createElement("option");
+    opt.value = p; opt.text = p; sel.appendChild(opt);
+    const b = document.createElement("span");
+    b.className="tag"; b.style.cursor="pointer";
+    b.innerText = p;
+    b.onclick = ()=>selectPath(p);
+    badges.appendChild(b);
+  });
+}
+function selectPath(p){
+  currentPath = p;
+  document.getElementById("currentPathDisplay").innerText = p;
+  // show earliest unsolved question in that path on home
+  renderTodayWrong();
+  goTo('wrong');
+}
+function clearCurrentPath(){
+  currentPath = null;
+  document.getElementById("currentPathDisplay").innerText = "필터 없음 (전체)";
+  renderTodayWrong();
+}
+
+/* ---------- WRONGS (오답 추가/편집/삭제) ---------- */
+function addWrong(){
+  const q = document.getElementById("wrongQ").value.trim();
+  const a = document.getElementById("wrongA").value.trim();
+  const path = document.getElementById("wrongPath").value;
+  if(!q||!a||!path) return alert("문제/정답/진도 모두 입력하세요");
+  DATA.wrongs.push({q,a,path,solve:0});
+  saveAll(DATA); document.getElementById("wrongQ").value=""; document.getElementById("wrongA").value="";
+  renderWrongEditList();
+  renderTodayWrong();
+}
+function renderWrongEditList(){
+  const div = document.getElementById("wrongEditList");
+  div.style.display="block"; div.innerHTML="";
+  if(DATA.wrongs.length===0){ div.innerHTML='<div class="muted mini">오답 없음</div>'; return; }
+  DATA.wrongs.forEach((w,i)=>{
+    const el = document.createElement("div"); el.className="card";
+    el.innerHTML = `<div class="flex-between"><div><strong>${w.path}</strong> <div class="mini muted" style="margin-top:4px">${w.q}</div></div>
+      <div style="text-align:right"><div class="mini">solve:${w.solve}</div>
+      <button class="small-btn" onclick="editWrong(${i})">수정</button>
+      <button class="small-btn danger" onclick="deleteWrong(${i})">삭제</button></div></div>`;
+    div.appendChild(el);
+  });
+}
+function editWrong(i){
+  const w = DATA.wrongs[i];
+  const q = prompt("문제", w.q);
+  if(q===null) return;
+  const a = prompt("정답", w.a);
+  if(a===null) return;
+  // path 선택 가능한 목록
+  const paths = Array.from(new Set(DATA.books.map(b=>b.path))).filter(Boolean);
+  let path = w.path;
+  if(paths.length>0){
+    const pick = prompt("진도명으로 입력 (현재: "+w.path+")", w.path);
+    if(pick!==null) path = pick;
+  } else {
+    const pick = prompt("진도명 입력 (현재: "+w.path+")", w.path);
+    if(pick!==null) path = pick;
+  }
+  const solve = Number(prompt("solve(맞은 횟수)", w.solve));
+  DATA.wrongs[i] = {q:q.trim(), a:a.trim(), path:path.trim(), solve:isNaN(solve)?0:solve};
+  saveAll(DATA); renderWrongEditList(); renderTodayWrong(); renderPathOptions();
+}
+function deleteWrong(i){
+  if(!confirm("삭제할까요?")) return;
+  DATA.wrongs.splice(i,1); saveAll(DATA); renderWrongEditList(); renderTodayWrong();
+}
+
+/* ---------- TRAINING (solve 기반 반복학습) ---------- */
+let playTimer = null;
+function startWrong(){
+  // prepare path pool
+  let pool = currentPath ? DATA.wrongs.filter(w=>w.path===currentPath) : DATA.wrongs.slice();
+  if(pool.length===0) return alert("선택한 진도에 오답이 없습니다.");
+  // find minimal solve
+  pool.sort((a,b)=>a.solve - b.solve);
+  const min = pool[0].solve;
+  const candidates = pool.filter(w=>w.solve===min);
+  const pick = candidates[Math.floor(Math.random()*candidates.length)];
+  // show
+  document.getElementById("playingBox").style.display = "block";
+  document.getElementById("qText").innerText = pick.q;
+  document.getElementById("qPath").innerText = pick.path;
+  document.getElementById("qSolve").innerText = "solve: " + pick.solve;
+  document.getElementById("playMsg").innerText = "";
+  document.getElementById("answerInput").value = "";
+  // timer
+  const tlim = Number(document.getElementById("timeLimit").value) || 180;
+  document.getElementById("timeLeft").innerText = tlim;
+  if(playTimer) clearInterval(playTimer);
+  let remaining = tlim;
+  playTimer = setInterval(()=>{
+    remaining--; document.getElementById("timeLeft").innerText=remaining;
+    if(remaining<=0){ clearInterval(playTimer); document.getElementById("playMsg").innerText="TIME OVER 😢 조금만 더!"; }
+  },1000);
+  // set current question (reference to actual array element)
+  currentQuestion = pick;
+}
+function submitAnswer(){
+  if(!currentQuestion) return;
+  if(playTimer) clearInterval(playTimer);
+  const ans = document.getElementById("answerInput").value.trim();
+  if(ans === currentQuestion.a){
+    // increment solve in DATA.wrongs (find matching object)
+    for(let w of DATA.wrongs){
+      if(w === currentQuestion){ w.solve = (w.solve||0) + 1; break; }
+      // fallback: match by fields
+      if(w.q===currentQuestion.q && w.a===currentQuestion.a && w.path===currentQuestion.path){ w.solve = (w.solve||0)+1; break; }
+    }
+    document.getElementById("playMsg").innerText = "오답 캐치 성공 🎯";
+  } else {
+    document.getElementById("playMsg").innerText = "틀렸어요 😢 정답은: " + currentQuestion.a;
+  }
+  saveAll(DATA); renderWrongEditList(); renderTodayWrong(); currentQuestion = null;
+}
+
+/* ---------- HOME: 오늘 풀 오답 표시 ---------- */
+function renderTodayWrong(){
+  const out = document.getElementById("todayWrong");
+  let pool = currentPath ? DATA.wrongs.filter(w=>w.path===currentPath) : DATA.wrongs.slice();
+  if(pool.length===0){ out.innerText = "오답이 없습니다"; return; }
+  pool.sort((a,b)=>a.solve - b.solve);
+  out.innerText = pool[0].q + "  (" + pool[0].path + " · solve:" + pool[0].solve + ")";
+}
+
+/* ---------- 탭 이동 ---------- */
+function goTo(id){
+  document.querySelectorAll("section").forEach(s=>s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  if(id==='progress'){ renderProgress(); }
+  if(id==='books'){ renderBookListArea(); renderPathOptions(); renderWrongEditList(); }
+  if(id==='home'){ renderTodayWrong(); renderSubjects(); document.getElementById("currentPathDisplay").innerText = currentPath || "필터 없음 (전체)"; }
+}
+
+/* ---------- 헬퍼 ---------- */
+function escapeQuotes(s){ return s.replace(/'/g,"\\'").replace(/"/g,'\\"'); }
+
+/* ---------- 초기 렌더 ---------- */
+renderSubjects();
+renderBookListArea();
+renderProgress();
+renderPathOptions();
+renderWrongEditList();
+renderTodayWrong();
+document.getElementById("currentPathDisplay").innerText = currentPath || "필터 없음 (전체)";
+
+</script>
+</body>
+</html>
